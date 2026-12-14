@@ -441,10 +441,7 @@ def general_settings(r: Receiver) -> list[Setting]:
             [("Last", "1"), ("On", "2"), ("Auto", "3"), ("Off", "4")]),
         eco("OnScreenDisplay", "ECO meter on TV", "Shows the ECO meter on the TV",
             [("Always on", "1"), ("Auto", "2"), ("Off", "3")]),
-        Setting("autostandby", "POWER", "Auto standby", "Turns the receiver off when it is not used",
-                "segment", tel_read("STBY"), tel_write("STBY{v}", "STBY?"),
-                [("15 min", "15M"), ("30 min", "30M"), ("60 min", "60M"), ("Off", "OFF")],
-                avail=answered("STBY")),
+        main_auto_standby(),
         Setting("dimmer", "FRONT DISPLAY", "Dimmer", "Front display brightness", "segment",
                 tel_read("DIM "), tel_write("DIM {v}", "DIM ?"),
                 [("Bright", "BRI"), ("Dim", "DIM"), ("Dark", "DAR"), ("Off", "OFF")],
@@ -457,6 +454,41 @@ def general_settings(r: Receiver) -> list[Setting]:
         out.insert(out.index(next(s for s in out if s.id == "zstby_Z2")) + 1, zone_auto_standby("Z3"))
     out += zone_settings(r)
     return out
+
+
+# Main zone auto standby: setup web value <-> telnet STBY value
+_STBY_WEB_TO_TEL = {"1": "15M", "2": "30M", "3": "60M", "4": "OFF"}
+_STBY_TEL_TO_WEB = {v: k for k, v in _STBY_WEB_TO_TEL.items()}
+
+
+def main_auto_standby() -> Setting:
+    """The receiver ignores telnet "STBY30M" (it answers STBY60M again), so this goes through the
+    setup web interface like the receiver's own web page. Telnet only for models without it."""
+    web = web_read("general", 17, "MainZone")
+
+    def read(r: Receiver):
+        v = web(r)
+        if v is not None:
+            return v
+        tel = r.state.get("STBY")
+        return _STBY_TEL_TO_WEB.get(tel) if tel is not None else None
+
+    def write(r: Receiver, raw: str):
+        if web(r) is not None:
+            r.web.set_value("general", 3, M_xml(["AutoStandby", "MainZone"], raw), reload=False)
+            r.web.reload_page("general", 17)
+        else:
+            r.send(f"STBY{_STBY_WEB_TO_TEL[raw]}")
+        r.send("STBY?")
+
+    def avail(r: Receiver):
+        if web(r) is not None:
+            return web_display("general", 17, "MainZone")(r)
+        return answered("STBY")(r)
+
+    return Setting("autostandby", "POWER", "Auto standby", "Turns the receiver off when it is not used",
+                   "segment", read, write,
+                   [("15 min", "1"), ("30 min", "2"), ("60 min", "3"), ("Off", "4")], avail=avail)
 
 
 def zone_name(r: Receiver, zone: str) -> str:

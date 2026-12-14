@@ -3,6 +3,13 @@
 Alle nennenswerten Änderungen an diesem Projekt. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 Versionen nach [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.1.1] – 2026-12-14
+
+### Behoben
+- **Auto standby** (Setup > General) ließ sich nicht ändern: Der Receiver ignoriert den Telnet-Befehl `STBY…`
+  und meldet den alten Wert zurück. Die App ändert den Wert jetzt über die Setup-Schnittstelle, wie die
+  eigene Weboberfläche des Receivers. Telnet nur noch für Geräte ohne diese Schnittstelle.
+
 ## [1.1.0] – 2026-12-08
 
 ### Neu
